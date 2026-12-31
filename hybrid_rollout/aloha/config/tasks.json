@@ -1,5 +1,5 @@
 {
-  "blue_cup_pour_white_bowl": "Pick up the blue cup with the right gripper and approach the white bowl from its right side in the fixed front camera view. Tilt the cup inward with its bottom higher than its mouth to simulate pouring into the bowl. Then place the cup upright on its base on any clear part of the table. The cup is empty; no water or visible flow is expected.",
+  "cup_pour_bowl": "Pick up the cup with the right gripper and approach the bowl from its right side in the fixed front camera view. Tilt the cup inward with its bottom higher than its mouth to simulate pouring into the bowl. Then place the cup upright on its base on any clear part of the table. The cup is empty; no water or visible flow is expected.",
   "cup_stack": "Stack the differently colored cups on the table into one stable stack with the right gripper. Keep track of each cup by color.",
   "green_cup_lift": "Pick up the green cup from the table with the right gripper and lift it clear of the table.",
   "hammer_tap_red_cube": "Pick up the hammer from the table with the right gripper, then use the hammer head to give the red cube on the table one gentle tap.",
