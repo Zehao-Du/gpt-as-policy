@@ -1,0 +1,180 @@
+{
+  "kind": "aloha_left_front_shared_board_result_v1",
+  "arm": "left",
+  "status": "candidate_fit_only",
+  "independent_validation": false,
+  "fit_within_thresholds": false,
+  "validation_passed": null,
+  "frame_convention": "p_left_base = T_left_base_camera @ p_camera; coordinates in meters",
+  "camera_convention": "OpenCV color optical: x right, y down, z forward",
+  "camera_frame_id": "camera_f_color_optical_frame",
+  "T_left_base_camera": [
+    [
+      0.0268263872374366,
+      -0.8231129666283862,
+      0.5672436770172095,
+      0.0214430124663117
+    ],
+    [
+      -0.9990859762429115,
+      -0.0031853990463605944,
+      0.0426270490142564,
+      -0.27188602939988615
+    ],
+    [
+      -0.033279979304913554,
+      -0.5678687325440032,
+      -0.8224460745704437,
+      0.5324892394845869
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "T_camera_left_base": [
+    [
+      0.026826387237436584,
+      -0.9990859762429116,
+      -0.03327997930491352,
+      -0.2544915267956165
+    ],
+    [
+      -0.8231129666283862,
+      -0.003185399046360584,
+      -0.5678687325440032,
+      0.31916794562525863
+    ],
+    [
+      0.5672436770172095,
+      0.042627049014256436,
+      -0.8224460745704437,
+      0.4373699706289034
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "fit_errors": [
+    {
+      "translation_m": 0.01210921450421681,
+      "rotation_deg": 1.1327997596585895
+    },
+    {
+      "translation_m": 0.004995234215947758,
+      "rotation_deg": 0.6950764834703018
+    },
+    {
+      "translation_m": 0.0033097012161606124,
+      "rotation_deg": 0.648088834988416
+    },
+    {
+      "translation_m": 0.01046894994222299,
+      "rotation_deg": 1.1684361759438977
+    },
+    {
+      "translation_m": 0.004661823399440448,
+      "rotation_deg": 0.5448285670205775
+    },
+    {
+      "translation_m": 0.010478373002592285,
+      "rotation_deg": 0.7994344657257341
+    },
+    {
+      "translation_m": 0.005795120486672169,
+      "rotation_deg": 0.5986303177461805
+    },
+    {
+      "translation_m": 0.006879627475895147,
+      "rotation_deg": 0.6462915756594773
+    },
+    {
+      "translation_m": 0.01455378218773834,
+      "rotation_deg": 1.2370576848692558
+    },
+    {
+      "translation_m": 0.02374903981878388,
+      "rotation_deg": 2.581291918665053
+    },
+    {
+      "translation_m": 0.004339017681770024,
+      "rotation_deg": 0.4433713502946943
+    },
+    {
+      "translation_m": 0.0033257834280923017,
+      "rotation_deg": 0.5063186521159194
+    },
+    {
+      "translation_m": 0.0042166557462745575,
+      "rotation_deg": 0.560377827755886
+    },
+    {
+      "translation_m": 0.011965153614983539,
+      "rotation_deg": 1.1325250296227145
+    }
+  ],
+  "holdout_errors": [],
+  "fit_summary": {
+    "max_translation_m": 0.02374903981878388,
+    "rms_translation_m": 0.01025128052807426,
+    "max_rotation_deg": 2.581291918665053
+  },
+  "holdout_summary": null,
+  "thresholds": {
+    "max_translation_m": 0.01,
+    "max_rotation_deg": 2.0
+  },
+  "hand_eye": {
+    "path": "/home/agilex/users/zehao/GPT-as-Policy/hybrid_rollout/aloha/calibration/left_wrist/left_wrist_candidate.json",
+    "sha256": "847e88d1daf7e75c3cee5fbac9f79bbdb83bca80e62ad2b2462831d30b66bde2",
+    "arm": "left",
+    "camera_frame_id": "camera_l_color_optical_frame",
+    "transform_convention": "p_link6 = T_flange_wrist @ p_color_optical; coordinates in meters",
+    "T_flange_wrist": [
+      [
+        0.9999582007051987,
+        -0.007819306746935553,
+        -0.004738700710093191,
+        -0.002221170128650277
+      ],
+      [
+        0.008975937357470265,
+        0.9381987309396081,
+        0.34598059745002274,
+        -0.07726001442877488
+      ],
+      [
+        0.0017405145725612747,
+        -0.34600866998576857,
+        0.9382297005018032,
+        0.04404764891143684
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "status": "candidate_independent_board_reposition_checked",
+    "holdout_max_translation_m": 0.017324515463976852,
+    "holdout_max_rotation_deg": 4.058589110028737
+  },
+  "board": {
+    "pattern": "checkerboard",
+    "squares_x": 12,
+    "squares_y": 9,
+    "square_m": 0.015
+  },
+  "fit_samples": 14,
+  "holdout_samples": 0,
+  "source_fit": "/home/agilex/users/zehao/GPT-as-Policy/hybrid_rollout/aloha/calibration/left_front/shared_fit.json",
+  "source_holdout": null,
+  "created_at": "2026-12-31T06:11:39.232695+00:00",
+  "note": "Uses the supplied hand-eye without refitting. Holdout is compared to the FIT mean. Residuals do not establish absolute accuracy. Runtime config is unchanged."
+}

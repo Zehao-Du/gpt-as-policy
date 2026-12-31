@@ -1,0 +1,17 @@
+{
+  "steps": 100,
+  "max_joint_speed": 0.2,
+  "max_joint_acceleration": 0.5,
+  "max_joint_jerk": 2.0,
+  "max_gripper_speed": 0.02,
+  "max_eef_translation_step": 0.03,
+  "max_eef_rotation_step": 0.2,
+  "step_limit": null,
+  "budget_s": 5400,
+  "tcp_speed": 0.12,
+  "images_max": 90,
+  "images_low": 60,
+  "images_bytes_max": 10000000,
+  "context_window": 262144,
+  "compact_limit": 0
+}

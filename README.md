@@ -14,6 +14,7 @@ We evaluate GPT 6 Astra Direct and a hybrid policy that reviews and optionally c
 hybrid_rollout/
   robodojo/               simulator, policy server, controller, skills and scheduler
   robolab/                separate RoboLab integration
+  aloha/                  ALOHA Piper-X GPT direct policy with ROS and SDK control
   report_site/            bilingual report source, gallery and packaging tools
   assets/                 licensed visualization fonts
 report_web/               prebuilt report and its 21 article clips
@@ -56,6 +57,8 @@ The integrations depend on externally installed simulator and policy environment
 5. Use `public_results/evaluation_cases.json` to align task, scene and seed across policies. Each case has one hybrid and one Direct result. Set `ROLLOUT_EVALUATION_METHOD=pi05_plus_gpt` or `gpt_only`; the latter is an internal CLI identifier for GPT 6 Astra Direct and does not launch π₀.₅.
 
 The model is fixed to `gpt-6-astra` with `xhigh` reasoning. No provider fallback is implied. You need your own authorized account or gateway access. Policy/model execution can incur costs. Read the skills and action contract before launching; no simulation or model calls are made by the preview or offline tests.
+
+For the local ALOHA Piper-X adapter, see [the startup guide](hybrid_rollout/aloha/README.md). `python -m hybrid_rollout.aloha.run` uses SDK/CAN right-arm control by default; pass `--arm-backend ros` for ROS joint control. An optional π₀.₅ plus GPT mode is available on the ROS path.
 
 ### Deployment and security boundaries
 

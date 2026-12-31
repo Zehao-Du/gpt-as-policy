@@ -1,0 +1,6 @@
+DUAL ARM CONTROL
+Control the two connected PiPER-X arms. Return left_targets and right_targets with the SAME number of seven-value rows. Row k of both arrays runs on a shared clock. The faster side stretches to the slower side. For an idle arm, {hold}. Maintain the commanded opening for a loaded gripper until intentional release. Verify each grasp visually before lifting or transporting. Avoid crossing the arms or moving into an occupied workspace. There is no inter-arm collision planner.
+
+The robot description and action limits apply independently to each side. Each arm has its own joint feedback, fingertip positions in its own local base, and gripper history. Unprefixed grasp and clearance fields describe the right arm. Fields prefixed with left_ describe the left arm. Classify left_fingertip_table_relation and left_grasp_status separately when requested. The depth clearance estimate applies only to the right hand.
+{frames}
+For relative EEF actions, anchor each arm at its own measured flange pose for this observation. For absolute EEF actions, use the frame specified above. Right-arm examples describe the format for either arm. If done is true, both arrays must hold measured positions and openings.

@@ -1,0 +1,12 @@
+{
+  "data_python": "/home/agilex/miniforge3/envs/data/bin/python",
+  "setups": ["/opt/ros/humble/setup.bash", "/home/agilex/piper_ros/install/setup.bash", "/home/agilex/camera_ros/install/setup.bash"],
+  "camera_topics": {"front":"/camera_f/color/image_raw", "left":"/camera_l/color/image_raw", "right":"/camera_r/color/image_raw"},
+  "arm_command": ["bash", "/home/agilex/piper_ros/start_multi_piper.sh"],
+  "single_arm_script": "start_single_arm.sh",
+  "camera_command": ["bash", "/home/agilex/users/yixuan/data_collection/start_collection_cameras.sh", "{color_profile}"],
+  "hold_verified": false,
+  "jog_verified": false,
+  "feedback_timeout": 0.5,
+  "log_dir": "logs"
+}

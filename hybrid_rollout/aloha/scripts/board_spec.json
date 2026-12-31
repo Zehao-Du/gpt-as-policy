@@ -1,0 +1,6 @@
+{
+  "pattern": "checkerboard",
+  "squares_x": 12,
+  "squares_y": 9,
+  "square_m": 0.015
+}

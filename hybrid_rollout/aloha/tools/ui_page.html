@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ALOHA · Policy 控制记录</title>
+<style>
+:root{--green:#76b900;--green-dark:#477300;--line:#dce1d7;--paper:#f7f9f5;--muted:#626a5e;--ink:#222820}
+*{box-sizing:border-box}body{margin:0;background:#f2f4f0;color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+main{max-width:1160px;margin:auto;padding:22px 18px 50px}h1{font-size:23px;margin:0}.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;border-bottom:3px solid var(--green);padding-bottom:13px}
+.muted,.eyebrow{color:var(--muted)}.eyebrow{font-size:10px;letter-spacing:.1em;text-transform:uppercase}.subhead{margin:8px 0 18px}.total{font-variant-numeric:tabular-nums}
+.preview-banner{margin:14px 0 8px;padding:9px 12px;border-left:3px solid var(--green);background:#eaf3df;color:#345500;font-size:13px}
+.trace-banner{margin:14px 0 8px;padding:9px 12px;border-left:3px solid #b47a20;background:#fff4db;color:#714b10;font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:7px;margin:16px 0;overflow:hidden}.card-body{padding:14px 18px}.call-head{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.call-title{font-size:16px;margin:0}.call-meta{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12px}.badge{border:1px solid var(--line);padding:2px 8px;font-size:11px;text-transform:uppercase}.badge.completed{color:var(--green-dark);background:#edf5e5}.badge.pending{color:#956300;background:#fff5dc}.badge.error{color:#a32e20;background:#ffebe8}
+.instruction{display:grid;grid-template-columns:115px minmax(0,1fr) auto;align-items:baseline;gap:10px;border-top:1px solid var(--line);padding:12px 0;margin-top:12px}.instruction p{margin:0;font-size:15px}.mode{font-size:11px;color:var(--green-dark);border:1px solid #d4e5bf;padding:2px 7px;white-space:nowrap}
+.viewer{border:1px solid var(--line)}.cameras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line)}.viewer.has-depth .cameras{grid-template-columns:repeat(3,minmax(0,1fr))}.camera-cell{background:#e8ebe5}.camera-cell>span{display:block;background:var(--paper);padding:5px 9px;font-size:10px;color:var(--muted);letter-spacing:.04em}.cameras img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain}.camera-empty{display:grid;place-items:center;min-height:180px;background:var(--paper);color:var(--muted)}
+.track-wrap{padding:11px 0 12px;border-bottom:1px solid var(--line)}.track-label{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:5px}.track-label strong{font-size:10px;letter-spacing:.08em;color:var(--green-dark);font-weight:600}.track{display:flex;gap:2px}.track button{flex:1;min-width:22px;min-height:30px;border:1px solid var(--line);background:#e9eee3;color:#4e5b49;cursor:pointer;font:12px ui-monospace,monospace}.track button:hover,.track button.active{background:var(--green);border-color:var(--green-dark);color:#fff}.track button:focus-visible,summary:focus-visible{outline:2px solid var(--green-dark);outline-offset:2px}.track button:disabled{cursor:default;opacity:.55}
+.telemetry{display:flex;gap:12px 24px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}.metric{display:flex;gap:7px;align-items:baseline}.metric span{font-size:10px;color:var(--muted);letter-spacing:.06em}.metric strong{font:13px ui-monospace,monospace;font-weight:500}.feedback{padding:9px 0;border-bottom:1px solid var(--line);font:11px/1.65 ui-monospace,monospace;overflow-wrap:anywhere}.feedback b{font-family:system-ui,sans-serif;font-size:10px;color:var(--green-dark);letter-spacing:.06em;margin-right:8px}
+.output{padding:10px 0;border-bottom:1px solid var(--line)}.output-header{display:flex;gap:8px 18px;align-items:baseline;flex-wrap:wrap;margin-bottom:5px}.output-header strong{font-size:10px;color:var(--green-dark);letter-spacing:.08em}.output-header span{font-size:11px;color:var(--muted)}.action-track{margin-bottom:5px}.action-track button{min-height:18px;font-size:10px}.table-scroll{max-height:260px;overflow:auto}table{border-collapse:collapse;width:100%;font:11px ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}th,td{padding:3px 7px;border-bottom:1px solid #edf0e9;text-align:right;font-weight:400}th{color:var(--muted);position:sticky;top:0;background:#fff}th:first-child,td:first-child{text-align:left}tr[data-action]{cursor:pointer}tr[data-action]:hover{background:#f4f8ef}tr.active{background:#edf5e5;color:var(--green-dark)}tr.active td:first-child{box-shadow:inset 3px 0 var(--green)}
+.raw details{margin:10px 0}.raw summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--green-dark)}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto;background:var(--paper);padding:10px;font:11px/1.5 ui-monospace,monospace}.error-text{color:#a32e20}.note{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}.note-label{flex-shrink:0;font-size:10px;letter-spacing:.07em;color:var(--green-dark)}.note p{margin:0;padding-left:10px;border-left:2px solid var(--green);font:12px/1.55 ui-monospace,monospace}
+@media(max-width:650px){main{padding:14px 10px}.card-body{padding:11px}.instruction{grid-template-columns:1fr auto;gap:3px}.instruction p{grid-column:1/-1;grid-row:2}.camera-cell>span{font-size:9px;padding:4px}.cameras img{aspect-ratio:1/1}.telemetry{gap:6px 13px}}
+nav,.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+nav a,.controls button,select{font:inherit;color:var(--ink);background:white;border:1px solid var(--line);border-radius:5px;text-decoration:none;padding:6px 14px;cursor:pointer;max-width:100%}
+nav a[aria-current],.controls button:hover{background:#345616;color:white}
+.controls select{font-size:13px;min-width:0}.controls label{display:flex;gap:5px;align-items:center}
+.turns{overflow-x:auto;padding-bottom:5px}.turns button{min-width:35px}
+.turns button.failed{border-bottom:3px solid #a32e20}
+.agent .cameras{grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr))}
+.agent .camera-cell img{cursor:zoom-in}.agent .card-body{overflow-wrap:anywhere}
+.agent .calls{max-height:240px;overflow:auto}.calls td:nth-child(2){text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;width:100%}
+.agent pre{font-size:12px}.agent summary{cursor:pointer}
+.agent .alert{background:#fff0ec;padding:10px;color:#942515;white-space:pre-wrap}
+.agent .output-header{margin:12px 0 5px}.agent .note p{white-space:pre-wrap}
+</style></head><body><main>
+<header class="top"><h1>ALOHA · Policy 控制记录</h1><div id="total" class="total muted"></div></header>
+<div id="preview-banner" class="preview-banner" hidden>预览模式 · 所有画面、机器人状态和 GPT 输出均为示例数据，不连接相机、CAN 或 GPT。</div>
+<div id="trace-banner" class="trace-banner" hidden></div>
+<nav><a href="/direct">Direct</a><a href="/agentic">Agentic</a></nav>
+<p id="hint" class="subhead muted">每 2 秒刷新。观测帧与模型目标按每次请求对齐；动作表显示 GPT 提议的目标，不代表机械臂已执行。最新请求在上。</p>
+<div id="events">正在读取…</div>
+</main><script>
+const root=document.getElementById('events'),total=document.getElementById('total'),traceBanner=document.getElementById('trace-banner');
+const selections=new Map();
+let lastFingerprint='';
+function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=String(text);return node}
+function pretty(value){return JSON.stringify(value,null,2)}
+function usd(value){return '$'+Number(value).toFixed(5)}
+function detail(parent,title,value){const box=el('details'),heading=el('summary','',title);box.append(heading,el('pre','',typeof value==='string'?value:pretty(value)));parent.append(box)}
+function metric(parent,label,value){const box=el('div','metric');box.append(el('span','',label),el('strong','',value));parent.append(box)}
+document.querySelector('nav a[href="/__POLICY__"]').setAttribute('aria-current','page');
+</script><script src="/__POLICY__.js"></script></body></html>

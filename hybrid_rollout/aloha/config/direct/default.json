@@ -1,0 +1,14 @@
+{
+  "execute": true,
+  "steps": null,
+  "gpt_can_stop": false,
+  "action_chunk_steps": null,
+  "output_mode": "abs_joint",
+  "observation_history": 6,
+  "tasks": {
+    "plug_insert_rightmost_socket": {
+      "demonstration_path": "/home/agilex/users/zehao/GPT-as-Policy/hybrid_rollout/aloha/demonstrations/20261229_202136_985536/rough_2s/demonstration_selected.json",
+      "demonstration_depth": false
+    }
+  }
+}

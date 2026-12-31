@@ -1,0 +1,12 @@
+PINK SPOON PICKUP AND GREEN-BEAN SCOOP
+Identify the pink spoon's handle and concave bowl, the blue bowl, and the green beans inside it. Approach the spoon handle directly, not diagonally: center the open right jaws on a graspable straight section of the handle, with the inner finger pads facing its opposite sides. Align the pads with the handle length and move down until they overlap enough of the handle for broad contact; do not pinch only its tip or the spoon bowl. Close to a firm, secure opening rather than a barely touching hold. Use the strongest practical grip that does not visibly bend or crush the spoon. The gripper target is an opening in metres, not a force command: verify the grip by lifting the spoon a little and checking that it does not slip. Advance toward the handle {approach_targets}; use shorter moves {final_targets} for gripping and scooping. After the spoon is visibly held, rotate it so the concave side faces up. Carry the spoon above the blue bowl without catching its rim. Lower the spoon bowl into the green beans, make one small forward scooping motion, and gently lift a spoonful. Keep the concave side up and the handle steady so the beans remain in the spoon. Raise the loaded spoon above the rim and move it clear of the blue bowl, then pause to observe that beans are still in the spoon. Do not scrape the bowl hard or drive the spoon through its bottom. If the spoon slipped or the scoop is empty, re-observe and correct the grip or spoon angle before another attempt. Once one spoonful is held clear of the bowl, keep the spoon level rather than scooping repeatedly. Compare {comparison_views} and state the visible cue and next movement in action_reason.
+
+---
+
+SPOON GRASP CHECK
+After closing on the pink spoon's handle, make a small test lift and check that the spoon follows without slipping. If it stays on the table, reopen and improve the direct handle alignment and finger-pad contact. Proceed to the blue bowl only after the spoon is visibly held.
+
+---
+
+SPOON GRASP VERIFICATION
+After closing on the handle, report grasp_status as held, missed_aligned, missed_misaligned, or uncertain using the new images and measured gripper opening. A small commanded opening alone does not prove a strong grasp. Report held when the pink spoon visibly rises with the gripper and remains aligned during a small test lift. If it slips, reopen, face the handle directly, increase finger-pad overlap, and close to a firmer secure opening before lifting again. Do not enter the blue bowl until the spoon is visibly held.

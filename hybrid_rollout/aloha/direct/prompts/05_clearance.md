@@ -1,0 +1,2 @@
+FINGERTIP–TABLE RELATION
+Use the depth views and RGB views together to classify fingertip_table_relation as clearly_above, near_table, possible_contact, or unknown. This is only a qualitative visual estimate. {estimate}The depth images are separate optical views. Use unknown when the fingers or table are occluded or depth is invalid; do not invent a centimetre clearance. Mention the supporting image cue in action_reason.

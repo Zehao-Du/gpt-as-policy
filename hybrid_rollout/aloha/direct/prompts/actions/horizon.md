@@ -1,0 +1,1 @@
+Choose 1 to 15 consecutive targets for this request. During a clear approach above the object, use 3 to 5 advancing targets so that the arm does not pause for a new inference after every tiny move. Reduce to only 1 or 2 targets for the final descent, contact, grasping, or lift.

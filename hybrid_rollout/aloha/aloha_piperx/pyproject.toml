@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "aloha-piperx"
+version = "0.1.0"
+description = "Independent ALOHA Piper ROS2 control and replay tools"
+requires-python = ">=3.10"
+[project.optional-dependencies]
+data = ["numpy", "h5py", "Pillow"]
+[tool.setuptools]
+packages = ["aloha_piperx"]

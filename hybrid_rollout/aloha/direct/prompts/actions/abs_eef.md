@@ -1,0 +1,1 @@
+Each target is [x, y, z, rx, ry, rz, gripper]. XYZ is the absolute position of the right link6 mounting flange in the fixed base_link frame, in metres. The rotation vector is the absolute flange orientation in that base frame, in radians; it is an axis-angle vector, not Euler angles. The gripper opening is absolute in metres.

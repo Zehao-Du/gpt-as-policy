@@ -1,0 +1,1 @@
+From the measured pose to row 1 and between successive decoded poses, move the flange by at most {max_eef_translation_step:g} m and {max_eef_rotation_step:g} rad. The joint solution must also change each joint by at most {max_joint_step:g} rad and the gripper by at most {max_gripper_step:g} m per row.

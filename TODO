@@ -1,0 +1,28 @@
+1. 测试codex cli代替api的花费
+   收集每次请求的token,算平均每次请求花费token&每次任务平均请求数
+2. 测试direct policy在不同任务的能力（多想难的任务尝试）
+    长期任务，标记成功率
+3. direct policy增加context窗口长度
+    观测的窗口长度，最长全窗口
+4. direct policy增加one-shot上下文
+    每次请求都附一段三个相机的遥操作视频/总结
+
+5. 测试agentic policy
+    开一个codex窗口，可以用工具
+
+demo：
+
+1. 折纸
+    [ ] 尝试 gpt 做纸张对折
+        [ ] direct
+        [ ] agentic
+    [ ] 尝试 gpt 做简单的折纸，在给定说明书/参考视频的情况下
+2. 搭积木
+    [ ] 尝试 gpt 搭两块积木
+        [ ] direct
+        [ ] agentic
+    [ ] 尝试 gpt 做简单的搭积木，在给定说明书/参考视频的情况下
+
+1. [ ] 增加双臂指示，统计输入，缓存，输出的token
+2. [ ] 测试动态场景，看成功率和花费
+3. [ ] 测试折纸和积木任务

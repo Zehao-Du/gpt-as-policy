@@ -1,0 +1,71 @@
+{
+  "policy": "direct",
+  "arm_backend": "sdk",
+  "task": {
+    "task_type": "red_cube_bowl"
+  },
+  "model": {
+    "gpt_transport": "codex",
+    "codex_model": "gpt-6.3-astra",
+    "gpt_reasoning_effort": "medium",
+    "codex_home": "/home/agilex/users/zehao/tools/codex/.codex",
+    "codex_http_proxy": "http://127.0.0.1:7890",
+    "codex_all_proxy": "socks5h://127.0.0.1:7890",
+    "gpt_timeout": 360
+  },
+  "cameras": {
+    "use_depth": true,
+    "wrist_extrinsics_path": "/home/agilex/users/zehao/tools/aloha/data_collect/hand_eye_calibration/right_wrist_candidate.json",
+    "clearance_source": "new",
+    "front_depth_topic": "/camera_f/depth/image_rect_raw",
+    "left_depth_topic": "/camera_l/depth/image_rect_raw",
+    "right_depth_topic": "/camera_r/depth/image_rect_raw",
+    "depth_scale_m": 0.001,
+    "right_depth_near_m": 0.05,
+    "right_depth_far_m": 0.45,
+    "camera_topic": "/camera_f/color/image_raw",
+    "left_camera_topic": "/camera_l/color/image_raw",
+    "right_camera_topic": "/camera_r/color/image_raw",
+    "input_timeout": 15
+  },
+  "motion": {
+    "hz": 30,
+    "waypoint_duration_s": 0.1,
+    "max_joint_speed": 2,
+    "max_gripper_speed": 3,
+    "max_eef_translation_step": 0.05,
+    "max_eef_rotation_step": 0.5
+  },
+  "backends": {
+    "sdk": {
+      "arms": "right",
+      "left_can_interface": "can2",
+      "left_base_pose": null,
+      "left_front_extrinsics_path": "../calibration/left_front/left_front_candidate.json",
+      "can_interface": "can1",
+      "max_camera_age": 0.55,
+      "feedback_timeout": 0.25,
+      "max_joint_step": 2,
+      "max_gripper_step": 0.2,
+      "speed_percent": 3,
+      "check_inputs": false
+    },
+    "ros": {
+      "mode": "direct",
+      "port": 8000,
+      "max_state_age": 0.5,
+      "max_joint_step": 0.15,
+      "max_gripper_step": 0.11,
+      "max_gpt_correction": 0.05,
+      "max_direct_joint_step": 0.5,
+      "max_direct_gripper_step": 0.1,
+      "left_feedback_topic": "/puppet/joint_left",
+      "right_feedback_topic": "/puppet/joint_right",
+      "right_command_topic": "/joint_right_states"
+    }
+  },
+  "policies": {
+    "direct": "direct/default.json",
+    "agentic": "agentic/default.json"
+  }
+}

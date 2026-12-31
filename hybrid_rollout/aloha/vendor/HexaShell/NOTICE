@@ -1,0 +1,159 @@
+HexaShell
+An agent harness for robot manipulation: RoboDojo's two-arm table tasks, RoboCasa365, LIBERO-PRO,
+LIBERO-Pro 2.0, RoboTwin 2.0, RoboColiseum's Genie Sim tasks, SIMPLE's humanoid tasks, DexJoCo-X's
+dexterous-hand tasks, Mind2Act World's two-arm tasks, and two real robots (PiPER-X arms through URAI,
+and a Franka FR3).
+
+HexaShell's code is its own, but it rests on other projects' files, measurements and ideas:
+
+RoboDojo (MIT License, Copyright (c) 2026 RoboDojo Contributors)
+  - hexashell/assets/X5A.urdf is a copy of the ARX X5 robot description in RoboDojo's assets.
+  - hexashell/assets/robot_model.npz holds triangles derived from RoboDojo's ARX X5 meshes
+    (made by bench/build_robot_points.py).
+  - xpolicylab/HexaShell follows the layout of RoboDojo's XPolicyLab policy template.
+  - scripts/patches/robodojo-layout-ids.patch changes RoboDojo's env/seed_manager/seed_manager.py
+    so that ROBODOJO_LAYOUT_IDS selects the layouts of an evaluation (used by scripts/run_one.sh
+    and scripts/batch.sh; RoboDojo's own evaluation runs without it).
+
+RoboProbe (Apache License 2.0)
+  - prompts/ladders/*.md are RoboDojo's task descriptions and scoring tables, copied unchanged
+    from RoboProbe; see prompts/ladders/README.md and prompts/ladders/LICENSE.
+
+PyRUA-Lean (Apache License 2.0, Copyright 2026 PyRUA-Lean Contributors)
+  Several facts about the simulator and several design ideas were first worked out there:
+  - simulator facts: the arm-base poses (re-checked against our own recordings with
+    bench/fit_bases.py), the joint ranges the simulator lets the arms reach, the grasp-point and
+    fingertip offsets along link6, the squeezed-gripper width fit, the wrist-camera mount, the
+    head-camera pose and both focal lengths;
+  - motion constants: at most 0.15 rad per joint per action, up to 8 actions to settle, arrival
+    within 1 cm / 5 degrees, near misses accepted within 2 cm / 8 degrees, lifting before
+    swinging home;
+  - ideas: the model works the robot by writing Python cells against a robot object; objects are
+    measured in 3-D from several RGB cameras as the shape that agrees with all their outlines,
+    with the robot's own pixels left out and measured heights remembered; a bowl's reading from
+    its rim, kept only where it explains the views clearly better; with one camera, the height
+    read from how far the outline's upright sides reach out on the table plane;
+  - prompt advice adopted after comparing our prompt with a port of PyRUA-Lean's: coming down onto
+    an upright object from above for a level side grasp, measuring every object before the arms
+    move, judging a pour by what is left when the container turns back up, homing before a
+    benchmark-driven arm's turn, that a bumped container moves, switching arms or reaching with a
+    tilted or level hand when one arm cannot reach, that the way a task is done can be checked,
+    and measuring a low object from the top grasp's approach pose.
+
+HexaShell-Preview (HexaShell 1.0; this repository's earlier version, branch v1.0:
+  https://github.com/HexaFuture/HexaShell/tree/v1.0)
+  - ideas carried over: dry-run reachability checks, two-view triangulation with a ray-gap check,
+    ray-plane intersection at a given height, a mesh-based robot mask, support-height
+    detection, and the hover advice for re-measuring from above.
+
+RoboCasa365 and robosuite (MIT License)
+  - hexashell/benches/robocasa runs RoboCasa's kitchens, tasks and success checks unchanged,
+    through robosuite's official controllers; the 50 tasks, their sets and step limits are
+    RoboCasa365's benchmark split.  Both are included only as git submodules
+    (third_party/robocasa, third_party/robosuite) at upstream commits, with the changes to
+    RoboCasa listed in THIRD_PARTY_VERSIONS.md applied by scripts/patch_third_party.py;
+    RoboCasa's assets are not included.
+
+LIBERO and LIBERO-PRO (MIT License)
+  - hexashell/benches/libero runs LIBERO-PRO's suites through LIBERO's own environments,
+    controller and goal checks (the rpent-libero and rpent-liberopro packages); neither is part
+    of this repository;
+  - the step limits of the test (OFFICIAL_STEPS of hexashell/benches/libero/protocol.py) and its
+    10 settling steps are those of LIBERO-PRO's own evaluation.
+
+LIBERO-Pro 2.0 (https://github.com/LIBERO-Pro-Team/LIBERO-Pro2.0, arXiv 2610.24587; its evaluation
+bundle, the Hugging Face dataset zhouxueyang/LIBERO-Pro2.0-Eval, builds on LIBERO and LIBERO-PRO)
+  - hexashell/benches/liberopro2 runs its 339 task instances, controller, cameras and goal checks
+    unchanged, through the bundle's own environment (the libero-remote package and its simulator
+    source); neither is part of this repository;
+  - the task list and the official step limits of hexashell/benches/liberopro2/protocol.py are the
+    bundle's.
+
+RoboTwin 2.0 (MIT License, Copyright (c) 2025 Tianxing Chen)
+  - hexashell/assets/robotwin_aloha_arms.urdf holds the joints of the two front arms of RoboTwin's
+    aloha-agilex robot, copied from its assets (embodiments/aloha-agilex/urdf/
+    arx5_description_isaac.urdf; meshes, inertia and the rest of the robot left out);
+  - hexashell/benches/robotwin runs RoboTwin's tasks, controller, ray-traced cameras and success
+    checks unchanged, through the rlinf-robotwin-runtime package (MIT); neither is part of this
+    repository;
+  - STEP_LIMITS of hexashell/benches/robotwin/protocol.py are RoboTwin's step limits
+    (_eval_step_limit.yml), and the test takes its seeds and instructions as RoboTwin's evaluation
+    does (scripts/eval_policy.sh: the first seeds from 100000 its expert solves; for demo_randomized,
+    instructions from the tasks' 'unseen' description templates).
+
+RPent (Apache License 2.0)
+  - hexashell/benches/robotwin/eval_seeds.json is a copy of RPent's RoboTwin evaluation list
+    (robots/robotwin/eval/demo_randomized.json at commit 886b3b2: 50 tasks, five checked seeds
+    each, with their instructions), which gives the task list and a check of the seed scan.
+
+RoboColiseum and Genie Sim, by AgiBot (https://github.com/AgibotTech/genie_sim; its benchmark code
+under the Mozilla Public License 2.0)
+  - hexashell/benches/robocoliseum1 (Season I, Genie Sim 3.5) and hexashell/benches/robocoliseum
+    (Season II, Genie Sim 3.6) speak the benchmark's own policy protocol and, for online runs, the
+    challenge platform's agent protocol; the simulator, its tasks, scenes and scoring run unchanged
+    and are not part of this repository;
+  - the arms' joint origins, axes and limits, the hands' geometry and the cameras' mounts (g2.py,
+    g2_cameras.json, kinematics.py, wuji.py, obs.py there) are numbers read from Genie Sim's robot
+    descriptions and configurations, or measured on its simulator; no meshes;
+  - scripts/setup/geniesim36_container.sh follows Genie Sim's docker/start.sh, and
+    scripts/patches/geniesim36-initialization-timeout.patch changes one waiting time of its startup
+    (local runs only).
+
+SIMPLE (MIT License, Copyright (c) 2025-2026 The SIMPLE Authors)
+  - hexashell/benches/simple runs SIMPLE's humanoid tasks (the Unitree G1 with Dex3 hands), its
+    MuJoCo physics, Isaac Sim pictures, lower-body controllers and success checks unchanged, from
+    SIMPLE's own checkout and environment; none of them is part of this repository;
+  - the lower-body controllers are those SIMPLE ships: AMO (Apache License 2.0, Copyright 2025
+    Jialong Li, Xuxin Cheng, Tianshu Huang, Xiaolong Wang) and GR00T's decoupled whole-body
+    controller (NVIDIA GR00T-WholeBodyControl: code under the Apache License 2.0, weights under the
+    NVIDIA Open Model License); code and weights are loaded from SIMPLE's checkout;
+  - the official step limits (Task.official_steps of hexashell/benches/simple/protocol.py) are the
+    tasks' max_episode_steps, the standing steps before an episode are those of SIMPLE's
+    evaluations (cli/eval.py, cli/eval_decoupled_wbc.py), and fresh layouts follow the steps by
+    which the official episodes were generated (stand, save the stood pose, restore, stand again);
+    the head camera's position on the torso is SIMPLE's.
+
+HITCH (arXiv 2611.08039)
+  - the humanoid's commands in hexashell/benches/simple (posture, walk, palm waypoints, fingers,
+    gaze) and their ranges follow the paper's description; the gaze camera is its active camera.
+
+DexJoCo-X (MIT License, Copyright (c) 2026 DexJoCo-X contributors; its demonstration data under
+CC BY-NC-SA 4.0)
+  - hexashell/benches/dexjoco_x runs DexJoCo-X's six tasks with the Wuji hand: its MuJoCo scenes,
+    the official evaluation's runtime (evaluation/runtime.py: the camera profile, the bounds of one
+    step's wrist motion, the step limits) and its success checks unchanged, from the release's own
+    checkout and environment; none of them is part of this repository;
+  - the named finger shapes (SHAPE_TARGETS of hexashell/benches/dexjoco_x/control.py) are joint
+    targets with which the Wuji demonstrations of its training data (Training v1) closed the hand,
+    and the grasp point's place in the hand was measured on those demonstrations;
+  - the learning and validation seeds are those demonstrations' scene seeds (DEMO_SCENES of
+    hexashell/benches/dexjoco_x/protocol.py) and the test seeds the official evaluation's; the task
+    cards say what each task checks as the environments' code checks it.
+
+Mind2Act World (MIT License, Copyright (c) 2026 Mind2Act World Contributors)
+  - hexashell/benches/mind2act runs Mind2Act World's layouts on the release's own runner
+    (mind2act_eval.batch.run_attempt: its worker, wall clock, sealing and scoring) under the
+    official agent budget, and builds each job as the release's evaluation command does; the
+    release and its assets are not part of this repository;
+  - the task ids, suites and titles in hexashell/benches/mind2act/protocol.py are the release's,
+    and hexashell/benches/mind2act/cases.json lists layouts of its public development assets;
+  - the adapter gives the model the task as the release words it for its coding agent
+    (render_coding_input), and a layout without cameras gets those of the release's other specs.
+
+URAI (Apache License 2.0, Copyright 2026 Hexafuture Inc. and the URAI authors,
+  https://github.com/HexaFuture/URAI)
+  - hexashell/real/urai/capsules.py is a copy of the ray-capsule intersection and its pixel windows
+    from URAI's urai/robot/scene.py (Capsule, _capsule_hit, _capsule_window, _camera_rays,
+    _pixel_rays, _window), with public names and without the capsules' colour;
+  - prompts/urai/*.md are the English real-robot prompts of URAI's HexaShell harness, with lines
+    added for moves in the hand's own axes and for moving both arms at once, and the sentences of
+    hexashell/real/urai/texts.py are that harness's English ones;
+  - hexashell/real/urai follows that harness and talks to URAI only over its HTTP interface; URAI
+    itself is not part of this repository.
+
+franka_description, by Franka Robotics (Apache License 2.0)
+  - hexashell/assets/fr3.urdf holds the joint origins, axes and limits of robots/fr3, and
+    hexashell/real/franka/arm.py the Franka Hand's TCP offset, from that package; no meshes.
+
+SAM3 (Meta) runs as a separate local service (services/sam3_server.py); its code and weights are
+not part of this repository.

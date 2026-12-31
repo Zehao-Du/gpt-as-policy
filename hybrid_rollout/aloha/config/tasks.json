@@ -1,0 +1,11 @@
+{
+  "blue_cup_pour_white_bowl": "Pick up the blue cup with the right gripper and approach the white bowl from its right side in the fixed front camera view. Tilt the cup inward with its bottom higher than its mouth to simulate pouring into the bowl. Then place the cup upright on its base on any clear part of the table. The cup is empty; no water or visible flow is expected.",
+  "cup_stack": "Stack the differently colored cups on the table into one stable stack with the right gripper. Keep track of each cup by color.",
+  "green_cup_lift": "Pick up the green cup from the table with the right gripper and lift it clear of the table.",
+  "hammer_tap_red_cube": "Pick up the hammer from the table with the right gripper, then use the hammer head to give the red cube on the table one gentle tap.",
+  "paper_fold_half": "Fold the white sheet of paper on the table in half once, bringing its two halves into alignment and leaving it folded on the table with a visible crease. Decide the fold direction, manipulation strategy, and roles of the connected arms yourself from the current observations. Verify the final fold visually.",
+  "plug_insert_rightmost_socket": "Pick up the plug from the table with a firm right-gripper grasp and insert it into the socket's rightmost receptacle in the row nearer the fixed front camera. The socket is not powered. Carefully align all plug pins with the matching holes and align the plug body with that receptacle's recessed groove first; once supported and aligned, the gripper may push on the rear of the plug body to seat it fully. Leave the plug inserted.",
+  "red_cube_frame": "Pick up the red cube and place it inside the wooden square frame on the table. Leave the wooden frame in place.",
+  "spoon_scoop_green_beans": "Pick up the pink spoon from the table with the right gripper, scoop one spoonful of green beans from the blue bowl, and lift the loaded spoon clear of the bowl.",
+  "red_cube_bowl": "Pick up the small red cube and place it inside the bowl."
+}

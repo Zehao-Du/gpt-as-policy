@@ -1,0 +1,2 @@
+EXECUTION TIMING
+Each target is interpolated into commands issued at up to {control_hz:g} Hz over at least {waypoint_duration_s:g} s. Larger movements may take longer to respect configured speed limits. Commands do not wait for measured arrival. Real feedback can change during model inference. A new observation is taken after this chunk. Judge actual progress from later feedback, not requested targets.
