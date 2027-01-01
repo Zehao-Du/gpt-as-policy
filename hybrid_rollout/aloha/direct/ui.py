@@ -46,6 +46,11 @@ def summarize_event(event):
         if output.get("fingertip_table_relation") in (
                 "clearly_above", "near_table", "possible_contact", "unknown"):
             summary["fingertip_table_relation"] = output["fingertip_table_relation"]
+        left = output.get("left_targets")
+        if (isinstance(left, list) and left and all(
+                isinstance(row, list) and len(row) == 7 and
+                all(type(x) in (float, int) and math.isfinite(x) for x in row) for row in left)):
+            summary["left_targets"] = left
         targets = output.get("right_targets")
         if targets is None:
             targets = [output["right_target"]]

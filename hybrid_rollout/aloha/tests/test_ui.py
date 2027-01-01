@@ -141,6 +141,16 @@ class UITests(unittest.TestCase):
         self.assertEqual(summary["cost_usd"], "0.03177")
         self.assertNotIn("cost_usd", summarize_event({"output": {"usage": {"cost": "NaN"}}}))
 
+    def test_dual_targets_retained(self):
+        event = preview_events(summarize_event)[1]
+        part = event["output"]["output"][0]["content"][0]
+        decision = json.loads(part["text"])
+        decision["left_targets"] = [[0.1] * 7 for _ in decision["right_targets"]]
+        part["text"] = json.dumps(decision)
+        summary = summarize_event(event)
+        self.assertEqual(summary["left_targets"], decision["left_targets"])
+        self.assertEqual(summary["right_targets"], decision["right_targets"])
+
     def test_chunk_trace_contains_all_targets(self):
         feedback = [0.0] * 7
         targets = [[0.01] * 7, [0.02] * 7, [0.03] * 7]

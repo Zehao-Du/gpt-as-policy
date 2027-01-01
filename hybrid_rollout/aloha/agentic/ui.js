@@ -119,14 +119,17 @@ function render() {
   }
   const step = prior.at(-1)?.step_after ?? 0;
   const state = follow.checked ? d.states.at(-1) : d.states.filter(s=>s.step<=step).at(-1);
-  const arm = state?.arms?.right;
-  if (arm) {
-    const row=el('div','telemetry');
-    metric(row,'反馈 Step',state.step);
-    metric(row,'右臂 TCP XYZ · mm',arm.xyz.map(x=>(x*1000).toFixed(1)).join(' / '));
-    metric(row,'夹爪 · mm',Number(arm.gripper_mm).toFixed(1));
-    body.append(row);
-    detail(body,'右臂反馈',state);
+  if (state?.arms) {
+    for (const [side, name] of [['left','左臂'], ['right','右臂']]) {
+      const arm = state.arms[side];
+      if (!arm) continue;
+      const row=el('div','telemetry');
+      metric(row,'反馈 Step',state.step);
+      metric(row,name+' TCP XYZ · mm',arm.xyz.map(x=>(x*1000).toFixed(1)).join(' / '));
+      metric(row,'夹爪 · mm',Number(arm.gripper_mm).toFixed(1));
+      body.append(row);
+    }
+    detail(body,'机械臂反馈',state);
   }
   if (reply) {
     heading(body,'模型回复 · ' + (reply.calls || []).join(' / '),seconds(reply.seconds) +

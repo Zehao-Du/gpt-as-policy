@@ -22,15 +22,29 @@ const output=el('div','output'),outputHead=el('div','output-header'),actionTrack
 function showObservation(){cameras.replaceChildren();for(let side=0;side<stride;side++){const box=el('div','camera-cell'),part=images[state.observation*stride+side],name=cameraNames[side];box.append(el('span','',`${String(side+1).padStart(2,'0')} / ${cameraLabels[name]||name}${name.includes('depth')?' · 白近黑远':''}`));if(part){const img=el('img');img.src=part.image_url;img.alt=`观测 ${state.observation+1} ${name}`;box.append(img)}else box.append(el('div','camera-empty','暂无图像'));cameras.append(box)}
 for(const [i,button] of [...obsButtons.children].entries())button.classList.toggle('active',i===state.observation);
 telemetry.replaceChildren();metric(telemetry,'CALL',number);metric(telemetry,'OBSERVATION',count?`${state.observation+1} / ${count}`:'—');metric(telemetry,'ACTION',targets.length?`${state.action+1} / ${targets.length}`:'—');metric(telemetry,'LATENCY',event.duration_s==null?'—':`${event.duration_s.toFixed(2)} s`);
-const snapshot=observations[state.observation]||{};const joints=snapshot.right_feedback||data.right_feedback;const eef=snapshot.right_eef_feedback||data.right_eef_feedback;feedback.replaceChildren(el('b','','测量反馈'),el('span','',`关节/夹爪 ${Array.isArray(joints)?pretty(joints):'—'}${Array.isArray(eef)?'  ·  法兰 '+pretty(eef):''}`))}
+const snapshot=observations[state.observation]||{};
+feedback.replaceChildren();
+for (const [side,label] of [['left','左臂'],['right','右臂']]) {
+  const joints=snapshot[side+'_feedback']||data[side+'_feedback'];
+  if (!Array.isArray(joints)) continue;
+  const eef=snapshot[side+'_eef_feedback']||data[side+'_eef_feedback'];
+  const line=el('div');
+  line.append(el('b','',label+'反馈'),el('span','', '关节/夹爪 '+pretty(joints)+(eef?' · 法兰 '+pretty(eef):'')));
+  feedback.append(line);
+}}
 for(let i=0;i<count;i++){const button=el('button','',i===count-1?'最新':String(i+1));button.type='button';button.title=`查看第 ${i+1} 次决策观测`;button.onclick=()=>{state.observation=i;showObservation()};obsButtons.append(button)}
 if(!count)obsButtons.append(el('span','muted','此请求没有图像记录'));
 const isEef=Array.isArray(event.eef_targets),relative=event.output_mode==='rel_eef',headers=isEef?['步',...(relative?['Δx','Δy','Δz','Δrx','Δry','Δrz']:['x','y','z','rx','ry','rz']),'夹爪']:['步','q1','q2','q3','q4','q5','q6','夹爪'];
 outputHead.append(el('span','',isEef?'xyz: m · r: rad · 夹爪: m':'q1–q6: rad · 夹爪: mm'));
 const table=el('table'),thead=el('tr');headers.forEach(name=>thead.append(el('th','',name)));table.append(thead);
 targets.forEach((target,k)=>{const button=el('button','',String(k+1));button.type='button';button.title=`查看 GPT 第 ${k+1} 个目标`;button.onclick=()=>{state.action=k;showAction()};actionTrack.append(button);
+const rows=event.left_targets ? [['左 ',event.left_targets[k]],['右 ',target]] : [['',target]];
+for (const [label,values] of rows) {
+if (!values) continue;
 const row=el('tr');row.dataset.action=String(k);row.tabIndex=0;row.title=`第 ${k+1} 个 GPT 目标`;row.onclick=()=>{state.action=k;showAction()};row.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();state.action=k;showAction()}};
-[String(k+1),...target.map((value,i)=>(value*(i===6&&!isEef?1000:1)).toFixed(i===6&&!isEef?2:4))].forEach(cell=>row.append(el('td','',cell)));table.append(row)});
+[label+String(k+1),...values.map((value,i)=>(value*(i===6&&!isEef?1000:1)).toFixed(i===6&&!isEef?2:4))].forEach(cell=>row.append(el('td','',cell)));table.append(row);
+}
+});
 function showAction(){for(const [i,button] of [...actionTrack.children].entries())button.classList.toggle('active',i===state.action);for(const row of table.querySelectorAll('tr[data-action]'))row.classList.toggle('active',Number(row.dataset.action)===state.action);showObservation()}
 if(targets.length)tableScroll.append(table);else actionTrack.append(el('span','muted',event.status==='pending'?'等待模型输出':'没有可显示的目标'));
 showAction();const clearance=data.depth_clearance_estimate;if(clearance){const note=el('div','note');note.append(el('span','note-label','指尖／桌面深度估计'));if(clearance.status==='candidate_only'&&Number.isFinite(clearance.estimated_clearance_m)&&Number.isFinite(clearance.uncertainty_m)){note.append(el('p','',`约 ${(clearance.estimated_clearance_m*100).toFixed(1)} ± ${(clearance.uncertainty_m*100).toFixed(1)} cm · 候选标定，尚待独立复核`))}else{note.append(el('p','',clearance.status==='inconsistent'?'前相机与右腕相机的桌面高度不一致':'缺少可靠的桌面深度估计'))}body.append(note)}if(event.fingertip_table_relation){const note=el('div','note'),labels={clearly_above:'明显高于桌面',near_table:'接近桌面',possible_contact:'可能接触桌面',unknown:'无法判断'};note.append(el('span','note-label','指尖／桌面'),el('p','',`模型视觉估计：${labels[event.fingertip_table_relation]||event.fingertip_table_relation}`));body.append(note)}if(event.grasp_status){const note=el('div','note'),labels={held:'模型判断：已夹住',missed_aligned:'模型判断：落空但位置对齐',missed_misaligned:'模型判断：落空且未对齐',uncertain:'模型判断：无法确认'};note.append(el('span','note-label','GRASP'),el('p','',labels[event.grasp_status]||event.grasp_status));body.append(note)}if(event.action_reason){const note=el('div','note');note.append(el('span','note-label','MODEL NOTE'),el('p','',event.action_reason));body.append(note)}
