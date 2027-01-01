@@ -66,12 +66,13 @@ aloha/
 │   ├── codex_transport.py      # 打包单轮 Codex 请求
 │   └── ui.py、ui.js            # Direct 记录存储与展示
 ├── agentic/
-│   ├── prompts/                # HexaShell 六段 Markdown 提示词
+│   ├── prompts/                # HexaShell 六段系统提示词和 tasks/ 下的任务指引
 │   ├── episode.py              # 连接 HexaShell Episode 和本机 SDK
 │   ├── gateway.py              # Codex CLI 消息、图片和工具调用
 │   ├── ui.py、ui.js            # 读取和展示 HexaShell 任务记录
 │   ├── trajectory.py           # 为单次 goto 生成平滑的关节指令序列
 │   ├── vision.py               # 深度配准、相机几何和机械臂遮罩
+│   ├── gripper.py              # 通用夹指几何报告与 RGB 投影标记图
 │   └── tools.py                # 实现观察、坐标转换、运动预览和执行
 ├── tools/
 │   ├── dashboard.py、ui_page.html  # 共用的只读 HTTP 服务和页面
@@ -81,7 +82,7 @@ aloha/
 │   ├── codex_transport.py      # Codex 进程、事件和用量统计
 │   ├── images.py               # ROS 彩色图和深度图解码
 │   ├── depth_geometry.py       # 深度反投影与指尖离桌间隙估计
-│   ├── gripper_geometry.py     # 夹爪模型与指尖位置
+│   ├── gripper_geometry.py     # 夹爪模型、指尖轮廓、包围盒和极值点
 │   ├── kinematics.py           # 法兰正逆运动学
 │   ├── actions.py              # 动作校验、速度限制和插值
 │   ├── run_sdk.py              # SDK 后端启动与策略选择
@@ -127,6 +128,7 @@ aloha/
 | [前相机到左臂基座标定](docs/README_left_front_calibration.md) | [scripts/shared_board.py](scripts/shared_board.py) 共视标定、直接拟合求解及可选验证 |
 | [双臂控制与统一坐标系](docs/README_dual_control.md) | [tools/frame_calibration.py](tools/frame_calibration.py) 外参加载、双臂坐标链路和 [scripts/inspect_dual.py](scripts/inspect_dual.py) 检查脚本 |
 | [示教采集与关键帧导出](docs/README_demonstration.md) | 三路 RGB-D、相机参数及可选被动 CAN 反馈的采集与导出 |
+| [NVIDIA Astranomy 对真机策略的启发](docs/README_astranomy.md) | 动作空间、相机几何、会话记忆的消融结果与折纸、动态目标实验建议 |
 
 ## 策略和分级配置
 
@@ -179,9 +181,10 @@ python -m hybrid_rollout.aloha.run --policy agentic --task-type red_cube_frame -
 
 Agentic 使用仓库内的 [HexaShell 运行时](vendor/HexaShell/README.md)。[六段系统提示词](agentic/prompts/) 按文件名排序加载，依次说明规则、坐标系、API、感知、操作和验证。任务卡包含 [任务目标](config/tasks.json)、机器人模型、初始位姿和预算，首轮附带三张 RGB。硬件描述按本机右臂和相机标定调整。
 
+- [通用操作规则](agentic/prompts/05_acting.md)要求双臂协作时提前规划松爪和撤离。支撑臂临时让位前要明确何时、从哪里重新介入。转移支撑时先确认新支撑生效，松爪和小幅退出后分别用新图像检查物体是否跟随夹指、滑动或回弹。
 - [Codex CLI 适配器](agentic/gateway.py) 逐轮发送 HexaShell 管理的消息和图片。每轮用独立的 `codex exec --ephemeral`，对话、图片窗口和摘要由 HexaShell 维护。无需模型 API key 或 URAI 服务，Codex CLI 需已登录。
 - 模型可在一次回复中依次调用多个 `python` 和 `finish`。Python 运行在持久的 HexaShell 工作进程中，变量和函数跨轮保留。进程重启会清空变量。`robot.look()` 的图像随工具结果进入下一轮。
-- [SDK 适配器](agentic/tools.py) 默认连接右臂，`--arms both` 连接双臂。支持 `state`、`task`、`look`、`image`、`camera`、`to_world`、`to_world_many`、`to_pixel`、`goto`、`gripper`、`home`、`both`、`wait`。双臂模式自动读取左前标定，将两臂位姿和三相机空间点统一到右基座；左腕空间计算使用本次标定嵌入的手眼和左臂反馈。需要相应 CameraInfo；测深还需要深度及 depth_to_color。TCP 取手指模型末端中心，姿态使用 HexaShell 的度数约定。配置与命令见 [双臂控制说明](docs/README_dual_control.md)。
+- [SDK 适配器](agentic/tools.py) 默认连接右臂，`--arms both` 连接双臂。支持 `state`、`task`、`look`、`image`、`camera`、`to_world`、`to_world_many`、`to_pixel`、`gripper_geometry`、`goto`、`gripper`、`home`、`both`、`wait`。双臂模式自动读取左前标定，将两臂位姿和三相机空间点统一到右基座；左腕空间计算使用本次标定嵌入的手眼和左臂反馈。需要相应 CameraInfo；测深还需要深度及 depth_to_color。TCP 取手指模型末端中心，姿态使用 HexaShell 的度数约定。配置与命令见 [双臂控制说明](docs/README_dual_control.md)。
 - 预览允许读取和连接臂的 `goto(..., dry_run=True)`。显式启用 `--execute` 后，模型可以在一个 Python 单元内连续运动，无需逐步确认。**SDK 路径没有 URAI 的桌面、自碰撞和双臂碰撞检测。** 当前单次 TCP 位移和转角上限是 3 cm、0.2 rad。直线路径采用分段逆解和关节插值。
 - 单次 `goto` 在整条关节路径上使用保形三次插值和五次时间曲线，起步和结束时平滑变速。预览与执行使用相同的 30 Hz 采样点。[config/agentic/default.json](config/agentic/default.json) 中的 `max_joint_speed`、`max_joint_acceleration` 和 `max_joint_jerk` 默认分别为 0.2 rad/s、0.5 rad/s² 和 2.0 rad/s³。程序按指令采样点的差分检查上限，超限时延长规划时间。实机运动仍受控制器和下发时序影响。不同 `goto` 独立启停，显式 `wait` 和状态读取保持原顺序。
 - `--steps` 是模型回复上限，默认 100。`--budget-s` 默认 5400 秒。`--step-limit` 单独限制运动预算，每次动作按实际耗时除以 0.04 秒向上取整，在下一次调用前检查。上下文和图片窗口参数见 [agentic/default.json](config/agentic/default.json)。
@@ -193,6 +196,19 @@ python -m hybrid_rollout.aloha.run --policy agentic --no-execute --script hybrid
 ```
 
 终端会打印记录目录，默认位于 `/tmp/aloha-gpt-ui-用户ID/agentic/`。查看 `prompt.md`、`transcript.json`、`cells.jsonl`、`states.jsonl`、`events.jsonl` 和 `result.json`。模型的结束报告保存在 `agent_report`，`success` 由人工判定，程序保留为 null。
+
+### 通用夹指几何与投影
+
+`robot.gripper_geometry()` 适用于不同任务，返回每根夹指的末端中心、末端轮廓、包围盒、最低/最高表面点和闭合方向，以及 TCP、开口和坐标系。纯数据查询不读取相机；指定相机可返回像素投影，`render=True` 附加最多一张标记图，多视角拼图输出。
+
+```python
+g = robot.gripper_geometry('both')
+print(g['arms'])
+g = robot.gripper_geometry('right', cams=['head', 'right_wrist'], render=True)
+print(g['views'])
+```
+
+投影图标记模型几何，不自动判断目标、接触或抓取成功；轮廓不是经标定的夹持垫。一次查询共享一批 RGB 和关节快照，未硬件同步。无左基座外参时保留左臂局部几何并跳过其投影，缺少相机标定时返回原因；无需深度。接口字段、使用限制及无需 Codex 的只读检查命令见 [夹指几何查询说明](docs/README_gripper_geometry.md)。实现位于 [agentic/gripper.py](agentic/gripper.py)，检查脚本为 [inspect_gripper.py](scripts/inspect_gripper.py)。修改后重启任务进程。
 
 ### 同一帧批量测点
 
@@ -229,7 +245,7 @@ python -m hybrid_rollout.aloha.run --policy direct --task-type red_cube_bowl --n
 | `task_type` | 任务目标 | 任务提示词 |
 | --- | --- | --- |
 | `red_cube_bowl` | 将红色小方块放到碗里。 | [red_cube_bowl.md](direct/prompts/tasks/red_cube_bowl.md) |
-| `paper_fold_half` | 将桌上的白纸对折一次，两半对齐并形成可见折痕，折好后留在桌上；Agent 自行决定折叠方向、方法和双臂分工。 | [任务目标](config/tasks.json)；Agentic 使用共用工具规则，Direct 回退到[通用指令](direct/prompts/generic.md) |
+| `paper_fold_half` | 将桌上的白纸对折一次，两半对齐并形成可见折痕，折好后留在桌上。 | [Agentic 双臂折纸指引](agentic/prompts/tasks/paper_fold_half.md)，Direct 回退到[通用指令](direct/prompts/generic.md) |
 | `red_cube_frame` | 拿起红色方块，放进桌上的木质方框。 | [red_cube_frame.md](direct/prompts/tasks/red_cube_frame.md) |
 | `green_cup_lift` | 夹起桌上的绿色杯子并抬离桌面。 | [green_cup_lift.md](direct/prompts/tasks/green_cup_lift.md) |
 | `blue_cup_pour_white_bowl` | 夹起桌上的蓝色水杯，移到白色碗边并做空杯倾倒动作；杯中没有水。 | [blue_cup_pour_white_bowl.md](direct/prompts/tasks/blue_cup_pour_white_bowl.md) |
@@ -240,7 +256,9 @@ python -m hybrid_rollout.aloha.run --policy direct --task-type red_cube_bowl --n
 
 长期切换可修改 [`config/default.json`](config/default.json) 的 `task.task_type`；单次预览新任务可在仓库根目录执行 `python -m hybrid_rollout.aloha.run --task-type plug_insert_rightmost_socket --no-execute --steps 1`。`--prompt "任务目标"` 只覆盖目标文本，接近和夹取等任务专属指令仍由 `task_type` 决定，因此切换任务类型时应设置 `task_type`。
 
-白纸对折任务只定义目标和完成状态，不预设抓取点、动作顺序、折叠方向或左右臂角色。用双臂 Agentic 运行：
+仅在 Agentic 双臂模式下，[任务卡](agentic/episode.py)会为 `paper_fold_half` 追加折纸指引。默认由左臂翻折，右臂固定底纸，模型根据画面选择折叠方向和接触点，必要时可互换分工。右臂可临时让位，但左爪松开前要确认右臂已从上方稳住对齐的两层纸。左爪分步抽出下指、分段压痕并撤离，右臂最后放开，再检查对齐、折痕和回弹。这些步骤由提示词引导，执行前仍需确认两臂路径安全。
+
+在仓库根目录运行双臂 Agentic 折纸任务。
 
 ```bash
 # 观察与运动预览
