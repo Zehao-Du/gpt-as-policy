@@ -181,6 +181,7 @@ python -m hybrid_rollout.aloha.run --policy agentic --task-type red_cube_frame -
 
 Agentic 使用仓库内的 [HexaShell 运行时](vendor/HexaShell/README.md)。[六段系统提示词](agentic/prompts/) 按文件名排序加载，依次说明规则、坐标系、API、感知、操作和验证。任务卡包含 [任务目标](config/tasks.json)、机器人模型、初始位姿和预算，首轮附带三张 RGB。硬件描述按本机右臂和相机标定调整。
 
+- [通用感知规则](agentic/prompts/04_seeing.md)要求单臂和双臂任务分别识别抓取、接触和放置位置的实际支撑面。任务卡的 `table_z` 只估计裸桌高度。模型根据 RGB 区分物体、平台或托盘和周围桌面，用 `to_world_many` 省略 `z` 分区测深，下降前说明局部高度和观察依据，检查两指与支撑面及侧壁的间隙。若不同视角的测量矛盾，先重新观察，无法确认间隙时暂停接近。
 - [通用操作规则](agentic/prompts/05_acting.md)要求双臂协作时提前规划松爪和撤离。支撑臂临时让位前要明确何时、从哪里重新介入。转移支撑时先确认新支撑生效，松爪和小幅退出后分别用新图像检查物体是否跟随夹指、滑动或回弹。
 - [Codex CLI 适配器](agentic/gateway.py) 逐轮发送 HexaShell 管理的消息和图片。每轮用独立的 `codex exec --ephemeral`，对话、图片窗口和摘要由 HexaShell 维护。无需模型 API key 或 URAI 服务，Codex CLI 需已登录。
 - 模型可在一次回复中依次调用多个 `python` 和 `finish`。Python 运行在持久的 HexaShell 工作进程中，变量和函数跨轮保留。进程重启会清空变量。`robot.look()` 的图像随工具结果进入下一轮。
