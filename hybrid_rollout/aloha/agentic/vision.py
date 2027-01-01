@@ -70,6 +70,14 @@ class Uncalibrated:
 
 
 def capture(client, cams, step):
+    return capture_snapshot(client, cams, step)[0]
+
+
+def capture_snapshot(client, cams, step):
+    """Return views and the single joint/opening snapshot used to build them.
+
+    This groups reads, without claiming hardware synchronization of RGB and CAN.
+    """
     data = {}
     frames = client.controller.node.snapshot(geometry=data)
     if frames is None:
@@ -112,5 +120,9 @@ def capture(client, cams, step):
         uid = f"{timestamp}-{cam}"
         view = DepthView(cam, image, depth, camera, mask, step=step, frame_id=uid)
         view.depth_warning = data.get("depth_status", {}).get(prefix + "_depth")
+        # Retain RGB distortion for raw-image model overlays; depth registration
+        # and existing point-query semantics are unchanged.
+        view.rgb_distortion = dict(model=getattr(info, "distortion_model", ""),
+                                   coefficients=list(getattr(info, "d", [])))
         views[cam] = Observation(uid, timestamp, view, arms)
-    return views
+    return views, states

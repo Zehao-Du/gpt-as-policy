@@ -1,11 +1,13 @@
 """Piper-X two-finger geometry from the packaged gripper Xacro and collision meshes."""
 
 from functools import lru_cache
+from itertools import product
 from pathlib import Path
 import struct
 import xml.etree.ElementTree as ET
 
 import numpy as np
+from scipy.spatial import ConvexHull
 from scipy.spatial.transform import Rotation
 
 from .kinematics import forward
@@ -14,6 +16,8 @@ from .kinematics import forward
 XACRO = (Path(__file__).resolve().parents[1] / "aloha_piperx" / "agx_arm_urdf" /
          "piper_x" / "urdf" / "piper_x_with_gripper_description.xacro")
 MESH_DIRECTORY = XACRO.parents[2] / "agx_gripper" / "meshes"
+# Corner order is product((min_x,max_x), (min_y,max_y), (min_z,max_z)).
+BOX_EDGES = tuple((a, a ^ bit) for a in range(8) for bit in (1, 2, 4) if a < a ^ bit)
 
 
 def _numbers(value, count):
@@ -81,12 +85,15 @@ def _model():
         if filename != f"{name}.stl":
             raise ValueError(f"Unexpected Piper-X finger mesh: {filename}")
         vertices = _stl_vertices(MESH_DIRECTORY / filename)
-        # The distal end of each finger mesh is its most negative local Y face.
-        distal = vertices[vertices[:, 1] <= vertices[:, 1].min() + 0.001]
+        # Both Piper-X finger joints map local +Y to the link6 +Z approach direction.
+        distal = vertices[vertices[:, 1] >= vertices[:, 1].max() - 0.001]
+        coordinates, indices = np.unique(distal[:, [0, 2]], axis=0, return_index=True)
+        outline = distal[indices[ConvexHull(coordinates).vertices]]
         fingers[name] = {
             "origin": _origin(joint), "axis": _numbers(axis.get("xyz", ""), 3),
             "mimic": float(mimic.get("multiplier")),
             "vertices": vertices, "distal_vertices": distal,
+            "distal_outline": outline,
             "mesh_bounds_m": [vertices.min(axis=0).tolist(), vertices.max(axis=0).tolist()],
         }
     return flange_origin, base_origin, fingers
@@ -112,8 +119,8 @@ def gripper_description():
     }
 
 
-def fingertip_feedback(joints, opening_m):
-    """Compute distal finger positions and minimum finger surface Z in base_link."""
+def _finger_transforms(joints, opening_m):
+    """Yield each mesh and its pose, using the same model as fingertip_feedback."""
     if not np.isfinite(opening_m) or not -0.01 <= opening_m <= 0.11:
         raise ValueError("Invalid gripper opening")
     opening_m = float(np.clip(opening_m, 0.0, 0.1))
@@ -123,16 +130,51 @@ def fingertip_feedback(joints, opening_m):
     base_rotation = base_rotation * flange_origin[1]
     base_position = base_position + base_rotation.apply(base_origin[0])
     base_rotation = base_rotation * base_origin[1]
-    result = {}
     for name, finger in fingers.items():
         origin_xyz, origin_rotation = finger["origin"]
         position = base_position + base_rotation.apply(origin_xyz)
         rotation = base_rotation * origin_rotation
         position = position + rotation.apply(finger["axis"] * finger["mimic"] * opening_m)
+        yield name, finger, position, rotation
+
+
+def fingertip_feedback(joints, opening_m):
+    """Compute distal finger positions and minimum finger surface Z in base_link."""
+    result = {}
+    for name, finger, position, rotation in _finger_transforms(joints, opening_m):
         distal_world = position + rotation.apply(finger["distal_vertices"])
         surface_world = position + rotation.apply(finger["vertices"])
         result[name] = {
             "tip_center_base_xyz_m": distal_world.mean(axis=0).tolist(),
             "lowest_surface_base_z_m": float(surface_world[:, 2].min()),
         }
+    return result
+
+
+def finger_geometry(joints, opening_m, *, base=None):
+    """Return compact mesh geometry in the arm base, or transformed by base.
+
+    Bounding boxes enclose the whole finger mesh; distal outlines bound the
+    1 mm slice at maximum local Y. Neither defines calibrated contact pads.
+    Extremal points are computed from transformed mesh vertices, not box corners.
+    """
+    result = {}
+    for name, finger, position, rotation in _finger_transforms(joints, opening_m):
+        if base is not None:
+            position = base[:3, :3] @ position + base[:3, 3]
+            rotation = Rotation.from_matrix(base[:3, :3]) * rotation
+        surface = position + rotation.apply(finger["vertices"])
+        distal = position + rotation.apply(finger["distal_vertices"])
+        bounds = np.asarray(finger["mesh_bounds_m"])
+        corners = np.array(list(product(*zip(bounds[0], bounds[1]))))
+        closing = -rotation.apply(finger["axis"] * finger["mimic"])
+        closing /= np.linalg.norm(closing)
+        result[name] = dict(
+            tip_center_xyz_m=distal.mean(axis=0).tolist(),
+            tip_outline_xyz_m=(position + rotation.apply(finger["distal_outline"])).tolist(),
+            bounds_corners_xyz_m=(position + rotation.apply(corners)).tolist(),
+            lowest_surface_xyz_m=surface[np.argmin(surface[:, 2])].tolist(),
+            highest_surface_xyz_m=surface[np.argmax(surface[:, 2])].tolist(),
+            closing_direction_xyz=closing.tolist(),
+        )
     return result
