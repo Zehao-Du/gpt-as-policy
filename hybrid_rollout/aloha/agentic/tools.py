@@ -69,7 +69,8 @@ class SDKClient:
             if self.left_base is None:
                 world = "Separate base_link per arm. Camera geometry and table_z apply to right only."
         return dict(name="ALOHA Piper-X SDK/CAN", world=world,
-                    table_z=FIXED_TABLE_BASE_Z_M, table_source="manual estimate",
+                    table_z=FIXED_TABLE_BASE_Z_M,
+                    table_source="manual estimate of the bare table only; measure local supports from current views",
                     arms=arms,
                     tcp_offset_mm=(self.offset*1000).tolist(), cameras=list(VIEWS),
                     max_tcp_translation_m=self.args.max_eef_translation_step,
