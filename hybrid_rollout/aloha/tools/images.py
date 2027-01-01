@@ -3,6 +3,10 @@
 import numpy as np
 
 
+class StaleCameraInputs(RuntimeError):
+    """Required camera streams exceeded the freshness limit."""
+
+
 def ros_rgb_image(message):
     """Decode padded rgb8/bgr8 ROS images without cv_bridge."""
     if message.encoding not in ("rgb8", "bgr8"):

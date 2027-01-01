@@ -24,6 +24,13 @@ class AlohaSession(UraiSession):
     def prompt_folder(self):
         return str(Path(__file__).resolve().parent / "prompts")
 
+    def card(self, settings):
+        card, metadata = super().card(settings)
+        if self.controller.dual and self.info["task_name"] == "paper_fold_half":
+            guide = Path(self.prompt_folder()) / "tasks" / "paper_fold_half.md"
+            card += "\n" + guide.read_text(encoding="utf-8")
+        return card, metadata
+
     def codex_gateway(self, settings, log):
         return CodexGateway(self.controller.args, log)
 

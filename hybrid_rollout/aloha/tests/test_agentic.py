@@ -18,6 +18,7 @@ from ..agentic.gateway import CodexGateway
 from ..agentic.vision import align_depth
 from hexashell.kernel.host import CallFailed
 from ..tools.depth_geometry import CandidateClearanceEstimator
+from ..tools.images import StaleCameraInputs
 from ..tools.run_sdk import SDKController, parse_args
 
 
@@ -238,6 +239,112 @@ print(json.dumps(dict(type='turn.completed', usage=dict(input_tokens=35,output_t
         self.robot.send_joint_targets.assert_called_once()
         result = json.loads(next(self.root.rglob("result.json")).read_text())
         self.assertIn("mock CAN failure", result["sdk_failure"])
+
+    @patch("time.sleep")
+    def test_camera_interruption_discards_remaining_path_and_replans_from_feedback(self, sleep):
+        self.args.execute = True
+        host = SDKHost(self.client, "test", log=Mock(), attach=Mock(), record_state=Mock())
+        start = self.client.feedback()
+        targets = np.tile(start, (3, 1))
+        targets[:, 0] += [.001, .002, .003]
+        plan = dict(start=start, preview=False, targets=targets, sampled=True)
+        self.controller.node.snapshot.side_effect = [True, StaleCameraInputs("Stale camera inputs: right"),
+                                                    StaleCameraInputs("Stale camera inputs: right"), True]
+
+        def send(command):
+            self.state.joints = np.asarray(command[7:13]).copy()
+
+        self.robot.send_joint_targets.side_effect = send
+        with self.assertRaisesRegex(CallFailed, "Remaining trajectory discarded"):
+            host._execute(plan)
+        self.assertIsNone(self.client.failure)
+        self.assertFalse(host.over)
+        self.assertEqual(self.robot.send_joint_targets.call_count, 1)
+        self.robot.pause.assert_called_once()
+        self.assertIsNone(self.controller.previous_command)
+        self.assertIsNone(self.controller.previous_send)
+        np.testing.assert_allclose(host.arms["right"]["joints_deg"], np.degrees(targets[0,:6]))
+        self.assertEqual(host.record_state.call_args.args[0]["execution"]["state"], "interrupted")
+        self.assertEqual(host.log.call_args.args[0]["kind"], "camera_motion_interrupted")
+        # A subsequent request is independently planned from actual feedback.
+        self.controller.node.snapshot.side_effect = None
+        self.controller.node.snapshot.return_value = True
+        state = self.client.state()["arms"]["right"]
+        goal = np.array(state["xyz"]) + [0, 0, .001]
+        replanned = self.client.plan(None, {"right": dict(primitive="goto", motion="line",
+                                    xyz=goal, rpy_deg=state["rpy_deg"])})
+        np.testing.assert_allclose(replanned["start"], targets[0])
+        host._execute(replanned)
+        np.testing.assert_allclose(self.client.state()["arms"]["right"]["xyz"], goal, atol=.001)
+
+    @patch("time.sleep")
+    def test_camera_recovery_timeout_still_latches_failure(self, sleep):
+        self.args.execute = True
+        plan = self.client.plan(None, {"right": dict(primitive="gripper", opening_mm=30)})
+        self.controller.node.snapshot.side_effect = StaleCameraInputs("Stale camera inputs: right")
+        # Advance a fake clock: no actual waiting and a finite recovery deadline.
+        with patch("hybrid_rollout.aloha.agentic.tools.time.monotonic", side_effect=range(100)):
+            with self.assertRaisesRegex(TimeoutError, "did not recover within 2s"):
+                self.client.execute(plan)
+        self.assertIn("TimeoutError", self.client.failure)
+        self.robot.send_joint_targets.assert_not_called()
+        self.robot.pause.assert_called_once()
+
+    @patch("time.sleep")
+    def test_camera_recovery_feedback_error_is_fatal(self, sleep):
+        self.args.execute = True
+        plan = self.client.plan(None, {"right": dict(primitive="gripper", opening_mm=30)})
+        self.controller.node.snapshot.side_effect = [StaleCameraInputs("Stale camera inputs: right"), True]
+        self.robot.read_state.side_effect = [dict(right=self.state), ValueError("CAN feedback unavailable")]
+        with self.assertRaisesRegex(ValueError, "CAN feedback unavailable"):
+            self.client.execute(plan)
+        self.assertIn("CAN feedback unavailable", self.client.failure)
+        self.robot.send_joint_targets.assert_not_called()
+
+    def test_camera_recovery_crosses_worker_and_episode_continues(self):
+        self.args.execute = True
+        frames = self.controller.node.snapshot.return_value
+        interrupted = False
+        waiting = False
+
+        def snapshot(*, decode_images=True, geometry=None):
+            nonlocal interrupted, waiting
+            if not decode_images and not interrupted and self.robot.send_joint_targets.call_count:
+                interrupted, waiting = True, True
+                raise StaleCameraInputs("Stale camera inputs: right")
+            if waiting:
+                # No extra command may be sent while waiting for the new camera frame.
+                self.assertEqual(self.robot.send_joint_targets.call_count, 1)
+                waiting = False
+                raise StaleCameraInputs("Stale camera inputs: right")
+            return frames if decode_images else True
+
+        def send(command):
+            self.state.joints = np.asarray(command[7:13]).copy()
+
+        self.controller.node.snapshot.side_effect = snapshot
+        self.robot.send_joint_targets.side_effect = send
+        script = self.root / "recover.py"
+        script.write_text("""initial = robot.state().right.at
+robot.goto('right', by=(0,0,.005))
+print('MUST NOT RUN AFTER INTERRUPTED MOVE')
+# %%
+print('next decision after interruption')
+print(robot.state())
+robot.look('head')
+robot.goto('right', by=(0,0,.001))
+""")
+        self.args.script = str(script)
+        episode = run_episode(self.controller, None)
+        cells = [json.loads(s) for s in (episode.rec.dir/"cells.jsonl").read_text().splitlines()]
+        self.assertEqual(episode.end, "finish")
+        self.assertEqual(len(cells), 2)
+        self.assertIn("Motion interrupted", cells[0]["error"])
+        self.assertNotIn("MUST NOT RUN", cells[0]["output"])
+        self.assertFalse(cells[1]["error"], cells[1])
+        self.assertIsNone(episode.session.client.failure)
+        events = [json.loads(s) for s in (episode.rec.dir/"events.jsonl").read_text().splitlines()]
+        self.assertTrue(any(e.get("kind") == "camera_motion_interrupted" for e in events))
 
     def test_world_projection_uses_registered_rgb_pixels(self):
         rig = CandidateClearanceEstimator()

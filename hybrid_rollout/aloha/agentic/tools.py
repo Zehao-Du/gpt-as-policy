@@ -1,5 +1,6 @@
 """Local SDK implementation of the motion and measurement side of HexaShell."""
 
+import json
 import math
 import time
 
@@ -9,19 +10,34 @@ from scipy.spatial.transform import Rotation
 
 from hexashell.kernel.host import CallFailed, Stop
 from hexashell.real.urai.host import UraiHost
+from hexashell.real.urai.frames import from_rpy
 from hexashell.errors import Refused
+from hexashell.vision.overlay import side_by_side
 from hexashell.vision.rgbd import spot
 
 from ..tools.actions import checked_chunk, interpolated_targets
 from ..tools.depth_geometry import FIXED_TABLE_BASE_Z_M
 from ..tools.dual import base_transform, pair_paths, read_arms, transform_pose
-from ..tools.gripper_geometry import fingertip_feedback
+from ..tools.gripper_geometry import BOX_EDGES, XACRO, fingertip_feedback
 from ..tools.kinematics import forward, inverse
+from ..tools.images import StaleCameraInputs
 from .trajectory import smooth_goto
-from .vision import VIEWS, capture
+from .vision import VIEWS, capture, capture_snapshot
+from .gripper import describe_arm, project_grippers, render_grippers
 
 
-def tcp_offset():
+class CameraMotionInterrupted(Exception):
+    """A partial motion whose camera input recovered; the host must request replanning."""
+
+    def __init__(self, status):
+        self.status = status
+        super().__init__(status["execution"]["reason"])
+
+
+def tcp_offset(z_mm=None):
+    """Return the link6 offset in metres. Symmetric opening preserves the tip midpoint."""
+    if z_mm is not None:
+        return np.array([0., 0., z_mm / 1000])
     joints = np.zeros(6)
     p, r = forward(joints)
     tips = fingertip_feedback(joints, .05)
@@ -36,7 +52,7 @@ class SDKClient:
         self.left_base = base_transform(self.args.left_base_pose) if self.dual else None
         wrist = getattr(self.args, "left_wrist_transform", None)
         self.left_wrist = np.asarray(wrist, float) if self.dual and wrist is not None else None
-        self.offset = tcp_offset()
+        self.offset = tcp_offset(self.args.tcp_offset_z_mm)
         self.failure = None
         self.command_count = 0
 
@@ -235,15 +251,69 @@ class SDKClient:
             else:
                 time.sleep(plan["duration_s"])
             result = self.state()
+        except StaleCameraInputs as exc:
+            elapsed = time.monotonic() - start
+            try:
+                result = self._recover_camera(exc, elapsed)
+            except Exception as recovery_error:
+                self.failure = f"{type(recovery_error).__name__}: {recovery_error}"
+                raise
+            raise CameraMotionInterrupted(result) from exc
         except Exception as exc:
             self.failure = f"{type(exc).__name__}: {exc}"
             raise
         result["execution"] = dict(state="completed", execution_time_s=time.monotonic()-start)
         return result
 
+    def _recover_camera(self, error, elapsed):
+        # The paired sender already called pause(); the single sender has no such handler.
+        # pause clears software state, not a hardware emergency stop. Never resend the old path.
+        if not self.dual:
+            self.controller.robot.pause()
+        deadline = time.monotonic() + 2.
+        while True:
+            try:
+                if self.controller.node.snapshot(decode_images=False) is not None:
+                    break
+            except StaleCameraInputs:
+                pass
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"Camera inputs did not recover within 2s after motion interruption: {error}")
+            time.sleep(.05)
+        result = self.state()
+        # The next plan must start from live feedback, not the old trajectory's last command.
+        if self.dual:
+            self.dual.previous.clear()
+            self.dual.previous_send = None
+        else:
+            self.controller.previous_command = None
+            self.controller.previous_send = None
+        result["execution"] = dict(state="interrupted", reason=str(error),
+                                   camera_recovered=True, execution_time_s=elapsed)
+        return result
+
 
 class SDKHost(UraiHost):
-    public = UraiHost.public + ("to_world_many",)
+    public = UraiHost.public + ("to_world_many", "gripper_geometry")
+
+    def _execute(self, plan, goals=None):
+        try:
+            return super()._execute(plan, goals)
+        except CameraMotionInterrupted as exc:
+            status = exc.status
+            self.arms = status["arms"]
+            self.step += math.ceil(status["execution"]["execution_time_s"] / .04)
+            for side, state in self.arms.items():
+                self.asked[side] = from_rpy(state["rpy_deg"])
+                self.aim[side] = state["rpy_deg"]
+            self.record_state(dict(step=self.step, arms=self.arms, execution=status["execution"]))
+            self.log(dict(kind="camera_motion_interrupted", **status))
+            raise CallFailed("RobotError", "Motion interrupted; it may have partially executed. "
+                             f"{status['execution']['reason']}. Fresh camera inputs are available again. "
+                             "Remaining trajectory discarded; no motion was automatically retried. "
+                             "The last sent hardware command may still finish. "
+                             "Inspect fresh images with robot.look() and replan from measured state: "
+                             + json.dumps(self.arms)) from None
 
     def _together(self, specs, plan):
         # Both paths can be resampled directly on the same local SDK clock.
@@ -291,6 +361,71 @@ class SDKHost(UraiHost):
             for point in points:
                 self._depth_warning(point, views[cam])
         return points
+
+    def gripper_geometry(self, arm="right", *, cams=None, render=False, crop=None, zoom=None):
+        """Read mesh-based finger geometry and optionally project it on one captured RGB batch."""
+        if not isinstance(arm, str) or arm not in ("left", "right", "both"):
+            raise Refused("gripper_geometry: arm must be left, right or both")
+        connected = self.client.model()["arms"]
+        sides = list(connected) if arm == "both" else [arm]
+        if any(side not in connected for side in sides):
+            raise Refused("gripper_geometry: requested arm is not connected")
+        if not isinstance(render, bool):
+            raise Refused("gripper_geometry: render must be True or False")
+        if cams is None:
+            names = ["head"] if render else []
+        elif isinstance(cams, str):
+            names = list(VIEWS) if cams == "all" else [self.check_cam(cams)]
+        elif isinstance(cams, (list, tuple)) and len(cams) <= len(VIEWS):
+            names = [self.check_cam(c) for c in cams]
+        else:
+            raise Refused("gripper_geometry: cams must be a camera name, all, or a list of up to three names")
+        names = list(dict.fromkeys(names))
+        if render and not names:
+            raise Refused("gripper_geometry: render requires at least one camera")
+        if crop is not None and (not render or len(names) != 1):
+            raise Refused("gripper_geometry: crop requires render=True and exactly one camera")
+        if zoom is not None and not render:
+            raise Refused("gripper_geometry: zoom requires render=True")
+
+        started = time.monotonic()
+        if names:
+            observations, states = capture_snapshot(self.client, names, self.step)
+            self.observations.update(observations)
+        else:
+            observations, states = {}, self.client.snapshot()
+        self.arms = self.client.arms(states)
+        result = dict(
+            sample_id=f"gripper-{time.monotonic_ns()}", units="metres",
+            query_started_monotonic_s=started, hardware_synchronized=False,
+            model=dict(source=XACRO.name, status="model_estimate", contact_pads_calibrated=False,
+                       bounds_edges=[list(edge) for edge in BOX_EDGES],
+                       tip_outline_definition="Convex boundary of the mesh's distal 1 mm slice"),
+            arms={side: describe_arm(self.client, side, states[side]) for side in sides},
+            views={}, images_attached=0,
+            warnings=["Model geometry is not a measured contact surface or a collision/grasp guarantee. "
+                      "Bounds enclose each whole finger; distal outlines are not calibrated contact pads.",
+                      "RGB and feedback are grouped reads, not hardware synchronized. "
+                      "Use while settled and re-query after motion; visibility and contact are unknown."],
+        )
+        rendered = []
+        for side, geometry in result["arms"].items():
+            if geometry["opening_measured_m"] != geometry["opening_model_m"]:
+                result["warnings"].append(f"{side}: opening clipped to the model's 0..0.1 m range")
+        for cam, observation in observations.items():
+            projection = project_grippers(observation.view, result["arms"])
+            result["views"][cam] = projection
+            if render and projection["status"] == "available":
+                image = render_grippers(observation.view, projection, crop=crop, zoom=zoom)
+                rendered.append((cam, image))
+        if rendered:
+            image = rendered[0][1] if len(rendered) == 1 else side_by_side([img for _, img in rendered])
+            self.attach("look", image, f"gripper_geometry {result['sample_id']}: "
+                        + ", ".join(cam for cam, _ in rendered)
+                        + "; MODEL PROJECTION; visibility/contact unknown")
+            result["images_attached"] = 1
+        result["query_finished_monotonic_s"] = time.monotonic()
+        return result
 
     @property
     def over(self):

@@ -12,7 +12,7 @@ DEFAULT_GPT_MODEL = "openai/gpt-6-astra"
 DEFAULT_GPT_PROXY = "http://127.0.0.1:7890"
 DEFAULT_CODEX_HOME = "/home/agilex/users/yixuan/zehao/.codex"
 
-AGENT_KEYS = {"max_joint_acceleration", "max_joint_jerk",
+AGENT_KEYS = {"max_joint_acceleration", "max_joint_jerk", "tcp_offset_z_mm",
               "budget_s", "step_limit", "tcp_speed", "images_max", "images_low",
               "images_bytes_max", "context_window", "compact_limit"}
 COMMON_KEYS = {
@@ -160,8 +160,10 @@ def resolve(data, policy, task_type):
                      "action_chunk_steps", "output_mode", "observation_history", "ui_trace_dir"})
     agentic = section(profiles, "agentic", motion | AGENT_KEYS | {"steps", "ui_trace_dir"})
     common = {**section(data, "model", model), **section(data, "cameras", cameras),
-              **section(data, "motion", motion), **task, "task_type": name,
+              **section(data, "motion", motion | {"tcp_offset_z_mm"}), **task, "task_type": name,
               **(direct if policy == "direct" else agentic)}
+    if policy == "direct":
+        common.pop("tcp_offset_z_mm", None)
     for key in tasks:
         values = section(tasks, key, ("prompt", "demonstration_path", "demonstration_depth"))
         if key == name:

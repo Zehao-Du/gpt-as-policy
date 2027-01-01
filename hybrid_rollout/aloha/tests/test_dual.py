@@ -12,12 +12,15 @@ from unittest.mock import Mock, patch
 import numpy as np
 
 from .. import run
+from ..agentic.episode import AlohaSession
 from ..agentic.tools import SDKClient, SDKHost
 from ..tools.run_sdk import SDKController, main as run_sdk, parse_args
 from ..tools.dual import base_transform
 from ..tools.frame_calibration import FRONT_FRAME, LEFT_FRAME
+from ..tools.images import StaleCameraInputs
 from ..agentic.vision import capture, capsules, align_depth, robot_pixels
 from hexashell.kernel.host import CallFailed
+from hexashell.runtime.card import system_prompt
 from hexashell.errors import Refused
 
 
@@ -53,6 +56,26 @@ class DualTests(unittest.TestCase):
             self.assertFalse(calibrated.frame_calibration["independent_validation"])
         with self.assertRaises(SystemExit), patch("sys.stderr", io.StringIO()):
             arguments("agentic", "--left-can-interface", "can1")
+
+    def test_paper_guide_only_on_dual_agentic_fold_card(self):
+        for task, arms, expected in (("paper_fold_half", "both", True),
+                                     ("paper_fold_half", "right", False),
+                                     ("red_cube_bowl", "both", False)):
+            with self.subTest(task=task, arms=arms):
+                args = arguments("agentic", "--task-type", task, "--arms", arms)
+                session = AlohaSession(SDKController(self.robot, self.node, args), None)
+                session.open(None, Mock(), Mock())
+                self.addCleanup(session.close)
+                system = system_prompt(session.prompt_folder())
+                self.assertIn("verify the new support before releasing", system)
+                self.assertNotIn("Bimanual paper fold", system)
+                card, metadata = session.card(None)
+                self.assertEqual(metadata["task"], task)
+                self.assertIn(args.prompt, card)
+                self.assertEqual("Bimanual paper fold" in card, expected)
+                if expected:
+                    self.assertIn("Before opening the left gripper", card)
+                    self.assertIn("Release the right hand last", card)
 
     def test_local_and_shared_frames(self):
         self.assertIsNone(self.client.model()["arms"]["left"]["base"])
@@ -196,6 +219,32 @@ class DualTests(unittest.TestCase):
         with self.assertRaises(CallFailed):
             self.client.execute(plan)
         self.robot.send_joint_targets.assert_called_once()
+
+    @patch("time.sleep")
+    def test_dual_camera_interruption_reads_both_arms_and_discards_old_path(self, sleep):
+        self.args.execute = True
+        states = self.client.snapshot()
+        samples = np.tile(np.r_[states["left"], states["right"]], (3, 1))
+        samples[:,0] += [.001, .002, .003]
+        plan = dict(start=states, preview=False, targets=samples, active=("left",))
+        self.node.snapshot.side_effect = [True, StaleCameraInputs("Stale camera inputs: right"), True]
+
+        def send(command, **kwargs):
+            self.states["left"].joints = np.asarray(command[:6]).copy()
+
+        self.robot.send_joint_targets.side_effect = send
+        with self.assertRaisesRegex(CallFailed, "replan from measured state"):
+            self.host._execute(plan)
+        self.robot.pause.assert_called_once()
+        self.robot.send_joint_targets.assert_called_once()
+        self.assertEqual(set(self.host.arms), {"left", "right"})
+        np.testing.assert_allclose(self.host.arms["left"]["joints_deg"], np.degrees(samples[0,:6]))
+        self.assertEqual(self.client.dual.previous, {})
+        self.assertIsNone(self.client.dual.previous_send)
+        self.assertIsNone(self.client.failure)
+        self.assertFalse(self.host.over)
+        for side in self.host.arms:
+            self.assertEqual(self.host.aim[side], self.host.arms[side]["rpy_deg"])
 
 
 class CalibratedDualTests(unittest.TestCase):
@@ -457,7 +506,7 @@ class CalibratedDualTests(unittest.TestCase):
                 # RGB freshness remains mandatory, including for the motion input guard.
                 rgb, _ = node.latest["right"]
                 node.latest["right"] = (rgb, time.monotonic() - args.max_camera_age - 1.)
-                with self.assertRaisesRegex(RuntimeError, "right \\(age"):
+                with self.assertRaisesRegex(StaleCameraInputs, "right \\(age"):
                     node.snapshot(decode_images=False)
                 # New frames restore depth automatically, with no cached stale measurement.
                 node.latest = {key: (msg, time.monotonic()) for key, (msg, _) in original.items()}

@@ -13,7 +13,7 @@ import numpy as np
 
 from .configuration import (DEFAULT_CODEX_HOME, DEFAULT_GPT_BASE_URL, DEFAULT_GPT_MODEL,
                             DEFAULT_GPT_PROXY, default_trace_dir)
-from .images import ros_depth_image, ros_rgb_image
+from .images import StaleCameraInputs, ros_depth_image, ros_rgb_image
 from .depth_geometry import EXTRINSICS
 from .frame_calibration import configure_frames
 from .sdk_control import SDKController, checked_sdk_command  # re-export for existing callers
@@ -179,6 +179,8 @@ def parse_args(argv=None):
     agent.add_argument("--max-joint-acceleration", type=float, default=.5)
     agent.add_argument("--max-joint-jerk", type=float, default=2.)
     agent.add_argument("--tcp-speed", type=float, default=.12)
+    agent.add_argument("--tcp-offset-z-mm", type=lambda v: None if v == "auto" else float(v),
+                       help="Agentic link6 +Z offset in mm, or auto for the fingertip midpoint")
     agent.add_argument("--images-max", type=int, default=90)
     agent.add_argument("--images-low", type=int, default=60)
     agent.add_argument("--images-bytes-max", type=int, default=10_000_000)
@@ -309,7 +311,7 @@ def main(argv=None):
             stale = [key for key in required
                      if now - data[key][1] > args.max_camera_age]
             if stale:
-                raise RuntimeError("Stale camera inputs: " + ", ".join(
+                raise StaleCameraInputs("Stale camera inputs: " + ", ".join(
                     f"{key} (age {now - data[key][1]:.2f}s > {args.max_camera_age:g}s)" for key in stale))
             # Never project or display a depth frame that has already failed freshness checks.
             for key in depth_status:
